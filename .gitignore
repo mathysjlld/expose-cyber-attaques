@@ -1,0 +1,11 @@
+# Fichiers système Windows
+Thumbs.db
+Desktop.ini
+
+# Node / npm (au cas où vous ajouteriez plus tard des dépendances)
+node_modules/
+package-lock.json
+npm-debug.log
+
+# MacOS (si vous partagez le projet avec un mac)
+.DS_Store

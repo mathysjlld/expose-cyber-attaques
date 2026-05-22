@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Démo Faillettes Web - Exposé Cybersécurité XSS</title>
+  <meta name="description" content="Site de démonstration interactif pour comprendre et se prémunir contre les failles XSS (Cross-Site Scripting) lors d'un exposé en cybersécurité.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <script>
+    // Gestionnaire d'erreurs global pour faciliter le débogage en local
+    window.addEventListener('error', function(e) {
+      console.error(e);
+      let errDiv = document.getElementById('global-error-overlay');
+      if (!errDiv) {
+        errDiv = document.createElement('div');
+        errDiv.id = 'global-error-overlay';
+        errDiv.style.position = 'fixed';
+        errDiv.style.top = '10px';
+        errDiv.style.left = '10px';
+        errDiv.style.right = '10px';
+        errDiv.style.background = '#ff3838';
+        errDiv.style.color = '#white';
+        errDiv.style.padding = '15px';
+        errDiv.style.borderRadius = '8px';
+        errDiv.style.zIndex = '10000';
+        errDiv.style.fontFamily = 'monospace';
+        errDiv.style.fontSize = '12px';
+        errDiv.style.whiteSpace = 'pre-wrap';
+        errDiv.style.boxShadow = '0 5px 20px rgba(0,0,0,0.5)';
+        document.body.appendChild(errDiv);
+      }
+      errDiv.innerHTML = '<strong>[Erreur Script] :</strong> ' + e.message + '<br><small>Fichier: ' + e.filename + ' (Ligne ' + e.lineno + ')</small>';
+    });
+  </script>
+
+
+  <!-- Bannière d'avertissement de piratage visuel (Defacing) -->
+  <div id="defacing-banner" class="defacing-banner">
+    ⚠️ SITE PIRATÉ PAR LE PAYLOAD XSS ! ⚠️ <a id="reset-defacing-btn">Réinitialiser le site</a>
+  </div>
+
+  <header>
+    <a href="#" class="logo" id="nav-logo-btn">
+      <div class="logo-icon"></div>
+      <span>SecurWeb</span>.XSS
+    </a>
+    <nav>
+      <button class="nav-btn active" id="btn-tab-theory" data-tab="tab-theory">
+        📖 Théorie XSS
+      </button>
+      <button class="nav-btn" id="btn-tab-vuln" data-tab="tab-vuln">
+        🔓 Lab Vulnérable (Hack)
+      </button>
+      <button class="nav-btn" id="btn-tab-secure" data-tab="tab-secure">
+        🔒 Lab Sécurisé
+      </button>
+      <button class="nav-btn" id="btn-tab-code" data-tab="tab-code">
+        💻 Comparateur de Code
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- SECTION 1 : THÉORIE XSS -->
+    <section id="tab-theory" class="tab-content active">
+      <div class="theory-grid">
+        <div class="card theory-card">
+          <h2>Comprendre la faille XSS (Cross-Site Scripting)</h2>
+          <p>
+            Une faille **XSS (Cross-Site Scripting)** survient lorsqu'une application web intègre des données utilisateur non nettoyées et non échappées dans une page web dynamique, sans validation préalable. 
+          </p>
+          <p>
+            L'attaquant peut alors injecter des scripts malveillants (souvent du JavaScript) qui s'exécuteront dans le navigateur des autres utilisateurs visitant le site.
+          </p>
+
+          <h3>Les types d'attaques XSS</h3>
+          <ul>
+            <li>
+              <strong>XSS Stockée (Stored XSS) :</strong> Le script injecté est sauvegardé de manière permanente sur le serveur (ex: base de données, commentaires, biographie). Il est exécuté à chaque fois qu'un utilisateur consulte la ressource. C'est la plus dangereuse.
+            </li>
+            <li>
+              <strong>XSS Réfléchie (Reflected XSS) :</strong> Le script fait partie d'une requête HTTP (souvent dans un paramètre d'URL comme `?search=&lt;script&gt;...`) et est immédiatement renvoyé ("réfléchi") par le serveur dans la page de réponse.
+            </li>
+            <li>
+              <strong>DOM XSS :</strong> La vulnérabilité réside entièrement dans le code JavaScript côté client qui traite les données d'une source non sûre (ex: `location.hash`) et les écrit de façon non sécurisée dans le DOM.
+            </li>
+          </ul>
+
+          <div class="info-box">
+            <div class="info-box-title">⚡ Conséquences d'une faille XSS</div>
+            <p>
+              Vol de cookies de session (détournement de compte), redirection vers des sites de phishing, modification visuelle du site (defacing), enregistrement des frappes de clavier (keylogger), ou diffusion de logiciels malveillants.
+            </p>
+          </div>
+        </div>
+
+        <div class="card theory-card">
+          <h2>Flux d'une Attaque XSS Stockée</h2>
+          <div class="xss-flow">
+            <div class="flow-step">
+              <div class="step-num">1</div>
+              <div class="step-content">
+                <h4>Injection du script</h4>
+                <p>L'attaquant soumet un formulaire contenant un script malveillant au lieu de simples données de texte brut.</p>
+              </div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">2</div>
+              <div class="step-content">
+                <h4>Stockage en Base de Données</h4>
+                <p>Le serveur accepte l'entrée sans filtre et l'enregistre de manière permanente en BDD.</p>
+              </div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">3</div>
+              <div class="step-content">
+                <h4>Visite de la victime</h4>
+                <p>Un utilisateur légitime charge la page contenant les données des utilisateurs. Le site renvoie les données stockées contenant le script malveillant.</p>
+              </div>
+            </div>
+            <div class="flow-step">
+              <div class="step-num">4</div>
+              <div class="step-content">
+                <h4>Exécution du script</h4>
+                <p>Le navigateur de la victime interprète le script comme légitime et l'exécute, permettant par exemple le vol de ses cookies.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2 : FORMULAIRE VULNÉRABLE -->
+    <section id="tab-vuln" class="tab-content">
+      <div class="grid-2">
+        <!-- Formulaire d'inscription -->
+        <div class="card vuln-card">
+          <span class="badge badge-vuln">Non Sécurisé</span>
+          <h2 class="card-title vuln-title">Inscription Vulnérable (Sandbox)</h2>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Ce formulaire insère les informations directement dans le DOM à l'aide de <code>innerHTML</code> sans aucun nettoyage. Essayez d'injecter du code dans les champs Nom ou Biographie.
+          </p>
+
+          <form id="form-vuln" onsubmit="return false;">
+            <div class="form-group">
+              <label for="vuln-username">Nom d'utilisateur</label>
+              <input type="text" id="vuln-username" class="form-control" placeholder="Ex: JeanDupont" required autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="vuln-email">Adresse E-mail</label>
+              <input type="text" id="vuln-email" class="form-control" placeholder="Ex: jean@mail.com" required autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="vuln-bio">Biographie / Commentaire</label>
+              <textarea id="vuln-bio" class="form-control" placeholder="Présentez-vous (Champ très vulnérable aux scripts...)" required autocomplete="off"></textarea>
+            </div>
+            <button type="submit" class="btn btn-vuln" id="btn-submit-vuln">
+              S'inscrire (Sans Sécurité)
+            </button>
+          </form>
+
+          <!-- Liste des inscrits vulnérables -->
+          <h3 style="margin-top: 2rem; font-size: 1.15rem; color: var(--accent-red);">Membres Inscrits (Rendu Vulnérable)</h3>
+          <div class="users-table-container">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>Utilisateur</th>
+                  <th>E-mail</th>
+                  <th>Biographie / Rendu DOM</th>
+                </tr>
+              </thead>
+              <tbody id="vuln-users-list">
+                <!-- Rempli dynamiquement en JS (INNERHTML VULNÉRABLE) -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Missions et terminal de l'attaquant -->
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+          <div class="card">
+            <h2 class="card-title">Scripts XSS de Démonstration</h2>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1rem;">
+              Copiez ces codes et collez-les dans le champ <strong>Biographie</strong> du formulaire de gauche pour simuler différentes attaques :
+            </p>
+
+            <div class="payloads-list">
+              <div class="payload-item">
+                <div class="payload-header">
+                  <span class="payload-title">1. Alerte Simple (PoC)</span>
+                  <span class="badge badge-vuln" style="font-size:0.65rem;">Simple</span>
+                </div>
+                <div class="payload-code">
+                  <code id="p1">&lt;script&gt;alert('Site piraté !')&lt;/script&gt;</code>
+                  <button class="btn-copy" data-target="p1" title="Copier le code">📋</button>
+                </div>
+                <p class="payload-desc">Preuve de concept de base démontrant que du script arbitraire s'exécute sur la page.</p>
+              </div>
+
+              <div class="payload-item">
+                <div class="payload-header">
+                  <span class="payload-title">2. Vol de Cookies (Session Hijacking)</span>
+                  <span class="badge badge-vuln" style="font-size:0.65rem;">Critique</span>
+                </div>
+                <div class="payload-code">
+                  <code id="p2">&lt;img src="x" onerror="window.stealCookie(document.cookie)"&gt;</code>
+                  <button class="btn-copy" data-target="p2" title="Copier le code">📋</button>
+                </div>
+                <p class="payload-desc">Simule le vol de cookies via un tag image erroné qui déclenche un script d'exfiltration vers le serveur de l'attaquant.</p>
+              </div>
+
+              <div class="payload-item">
+                <div class="payload-header">
+                  <span class="payload-title">3. Dégradation Visuelle (Defacing)</span>
+                  <span class="badge badge-vuln" style="font-size:0.65rem;">Moyen</span>
+                </div>
+                <div class="payload-code">
+                  <code id="p3">&lt;img src="x" onerror="window.defaceSite()"&gt;</code>
+                  <button class="btn-copy" data-target="p3" title="Copier le code">📋</button>
+                </div>
+                <p class="payload-desc">Injecte des modifications de styles et de textes pour perturber complètement l'interface utilisateur d'origine.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Simulation du terminal de réception de l'attaquant -->
+          <div class="attacker-panel">
+            <div class="attacker-header">
+              <div class="attacker-title">
+                <div class="attacker-led" id="attacker-led"></div>
+                Terminal de l'Attaquant (Exfiltration)
+              </div>
+              <button class="btn-secondary" id="clear-console-btn" style="font-size: 0.75rem; padding: 0.2rem 0.5rem; border-radius: 4px;">Effacer</button>
+            </div>
+            <div class="attacker-console" id="attacker-console">
+              <div class="console-line neutral">[+] En attente de connexions XSS sur le port 4444...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3 : FORMULAIRE SÉCURISÉ -->
+    <section id="tab-secure" class="tab-content">
+      <div class="grid-2">
+        <div class="card secure-card">
+          <span class="badge badge-secure">Sécurisé</span>
+          <h2 class="card-title secure-title">Inscription Sécurisée (Antivirus)</h2>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Ce formulaire intègre plusieurs couches de protection : validation des caractères, limitation de taille et désactivation totale de l'injection en utilisant <code>textContent</code> ou en échappant les entités HTML.
+          </p>
+
+          <form id="form-secure" onsubmit="return false;">
+            <div class="form-group">
+              <label for="secure-username">Nom d'utilisateur (Alphanumérique, max 15 car.)</label>
+              <input type="text" id="secure-username" class="form-control" placeholder="Ex: JeanDupont" required autocomplete="off">
+              <div id="secure-username-error" style="color:var(--accent-red); font-size:0.75rem; margin-top:0.25rem; display:none;"></div>
+            </div>
+            <div class="form-group">
+              <label for="secure-email">Adresse E-mail (Format strict)</label>
+              <input type="email" id="secure-email" class="form-control" placeholder="Ex: jean@mail.com" required autocomplete="off">
+              <div id="secure-email-error" style="color:var(--accent-red); font-size:0.75rem; margin-top:0.25rem; display:none;"></div>
+            </div>
+            <div class="form-group">
+              <label for="secure-bio">Biographie (Caractères normaux, max 100 car.)</label>
+              <textarea id="secure-bio" class="form-control" placeholder="Présentez-vous sans crainte..." required autocomplete="off"></textarea>
+              <div id="secure-bio-error" style="color:var(--accent-red); font-size:0.75rem; margin-top:0.25rem; display:none;"></div>
+            </div>
+            <button type="submit" class="btn btn-secure" id="btn-submit-secure">
+              S'inscrire (Avec Sécurité)
+            </button>
+          </form>
+
+          <!-- Liste des inscrits sécurisés -->
+          <h3 style="margin-top: 2rem; font-size: 1.15rem; color: var(--accent-green);">Membres Inscrits (Rendu Sécurisé)</h3>
+          <div class="users-table-container">
+            <table class="users-table">
+              <thead>
+                <tr>
+                  <th>Utilisateur</th>
+                  <th>E-mail</th>
+                  <th>Biographie / Rendu Sécurisé</th>
+                </tr>
+              </thead>
+              <tbody id="secure-users-list">
+                <!-- Rempli dynamiquement en JS (TEXTCONTENT SÉCURISÉ) -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Explications didactiques des mécanismes de sécurité -->
+        <div class="card">
+          <h2 class="card-title">Comment fonctionne la défense ?</h2>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+            Pour bloquer les failles XSS, nous appliquons la stratégie de défense en profondeur à chaque étape de la manipulation des données :
+          </p>
+
+          <div class="explanation-list">
+            <div class="explanation-item secure-explain">
+              <h4>1. L'échappement des sorties (Output Encoding)</h4>
+              <p>
+                C'est l'arme absolue. Au lieu d'injecter le texte brut dans le HTML avec <code>innerHTML</code>, on utilise <code>textContent</code> en JavaScript. Le navigateur interprète alors les balises comme du texte brut (ex: <code>&lt;script&gt;</code> s'affiche textuellement au lieu d'être exécuté).
+              </p>
+            </div>
+
+            <div class="explanation-item secure-explain">
+              <h4>2. La validation des entrées (Input Validation)</h4>
+              <p>
+                Vérification stricte avant le stockage. Le nom d'utilisateur est restreint par une Regex <code>/^[a-zA-Z0-9]+$/</code> (uniquement lettres et chiffres). Si un caractère spécial comme <code>&lt;</code>, <code>&gt;</code> ou <code>"</code> est détecté, l'inscription est immédiatement rejetée.
+              </p>
+            </div>
+
+            <div class="explanation-item secure-explain">
+              <h4>3. Limitation de longueur (Length Limits)</h4>
+              <p>
+                Limiter le nombre de caractères (ex: 15 max pour le pseudo, 100 max pour la bio) réduit la marge de manœuvre de l'attaquant pour insérer des scripts complexes ou de larges payloads.
+              </p>
+            </div>
+
+            <div class="explanation-item secure-explain">
+              <h4>4. En-têtes HTTP de sécurité (En production)</h4>
+              <p>
+                La mise en place d'une <strong>CSP (Content Security Policy)</strong> via les en-têtes du serveur permet de restreindre d'où les scripts peuvent être chargés et d'interdire complètement les scripts en ligne (inline scripts).
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4 : COMPARATEUR DE CODE -->
+    <section id="tab-code" class="tab-content">
+      <div class="code-comparator">
+        <div class="code-header-selector">
+          <button class="code-selector-btn active" id="code-sel-js">Fichier d'action JavaScript (app.js)</button>
+          <button class="code-selector-btn" id="code-sel-html">Structure HTML (index.html)</button>
+        </div>
+
+        <div class="code-split">
+          <!-- Code Vulnérable -->
+          <div class="code-block-container">
+            <div class="code-block-title" style="color: var(--accent-red);">
+              <span>Version Vulnérable</span>
+              <span class="badge badge-vuln">INSECURE</span>
+            </div>
+            <pre class="code-pre" id="code-display-vuln">
+              <!-- Rempli dynamiquement en JS (JS/HTML vulnérable avec coloration) -->
+            </pre>
+          </div>
+
+          <!-- Code Sécurisé -->
+          <div class="code-block-container">
+            <div class="code-block-title" style="color: var(--accent-green);">
+              <span>Version Sécurisée</span>
+              <span class="badge badge-secure">SECURE</span>
+            </div>
+            <pre class="code-pre" id="code-display-secure">
+              <!-- Rempli dynamiquement en JS (JS/HTML sécurisé avec coloration) -->
+            </pre>
+          </div>
+        </div>
+
+        <div class="card explanation-section">
+          <h3>💡 Analyse Comparative pour votre Exposé</h3>
+          <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.5rem;">
+            Lors de votre présentation, insistez sur la différence fondamentale :
+            La version vulnérable utilise <strong><code>innerHTML</code></strong> qui demande au navigateur d'interpréter le contenu comme du code HTML complet (y compris les balises <code>&lt;script&gt;</code> ou les gestionnaires d'événements comme <code>onerror</code>).
+            La version sécurisée utilise soit <strong><code>textContent</code></strong> qui neutralise automatiquement l'interprétation, soit un encodage strict des caractères spéciaux (ex: remplacer <code>&lt;</code> par <code>&amp;lt;</code>).
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Notification Toast temporaire -->
+  <div id="toast" class="toast">Payload copié dans le presse-papiers !</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
